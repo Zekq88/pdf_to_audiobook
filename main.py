@@ -27,6 +27,39 @@ def clean_filename(name: str) -> str:
     return name[:80] or "pdf"
 
 
+def clean_text_for_tts(text: str) -> str:
+    # Fix words split across two lines in PDFs:
+    # "predic-\ntive" becomes "predictive"
+    # Normal hyphenated words like "high-level" are preserved.
+    text = re.sub(
+        r"([A-Za-zÅÄÖåäö]+)-\s*\n\s*([A-Za-zÅÄÖåäö]+)",
+        r"\1\2",
+        text
+    )
+
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+
+    cleaned_parts = []
+    sentence_endings = (".", "!", "?", ":", ";")
+
+    for line in lines:
+        if not cleaned_parts:
+            cleaned_parts.append(line)
+            continue
+
+        previous = cleaned_parts[-1]
+
+        if previous.endswith(sentence_endings):
+            cleaned_parts.append(line)
+        else:
+            cleaned_parts[-1] = previous + " " + line
+
+    cleaned_text = " ".join(cleaned_parts)
+    cleaned_text = re.sub(r"\s+", " ", cleaned_text)
+
+    return cleaned_text.strip()
+
+
 class PdfAudioApp:
     def __init__(self, root):
         self.root = root
@@ -55,11 +88,17 @@ class PdfAudioApp:
         Radiobutton(root, text="Snabb röst (lokal Windows-röst, snabbare)", variable=self.voice_mode, value="local").pack()
 
         Label(root, text="Antal trådar för Edge-röst").pack(pady=(10, 0))
-        Radiobutton(root, text="5 tråd", variable=self.thread_count, value="5").pack()
-        Radiobutton(root, text="10 trådar", variable=self.thread_count, value="10").pack()
-        Radiobutton(root, text="25 trådar", variable=self.thread_count, value="25").pack()
-        Radiobutton(root, text="50 trådar", variable=self.thread_count, value="50").pack()
-        Radiobutton(root, text="100 trådar", variable=self.thread_count, value="100").pack()
+
+        thread_frame = Frame(root)
+        thread_frame.pack()
+
+        for i, value in enumerate(["1", "5", "10", "25", "50", "100"]):
+            Radiobutton(
+                thread_frame,
+                text=f"{value} trådar",
+                variable=self.thread_count,
+                value=value
+            ).grid(row=0, column=i, padx=10)
 
         page_frame = Frame(root)
         page_frame.pack(pady=10)
@@ -159,7 +198,7 @@ class PdfAudioApp:
 
                 try:
                     page = document[page_number - 1]
-                    text = page.get_text().strip()
+                    text = clean_text_for_tts(page.get_text())
 
                     if not text:
                         return None
@@ -255,7 +294,7 @@ class PdfAudioApp:
 
                 for page_number in range(start_page, end_page + 1):
                     page = document[page_number - 1]
-                    text = page.get_text().strip()
+                    text = clean_text_for_tts(page.get_text())
 
                     if not text:
                         continue
