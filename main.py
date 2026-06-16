@@ -189,8 +189,8 @@ class PdfAudioApp:
         self.root.after(0, lambda: self.file_list.insert(END, text))
 
     def process_edge_page(self, pdf_path, page_number, output_file, voice):
-        max_attempts = 3
-        wait_seconds = 5
+        max_attempts = 5
+        wait_seconds = 30
 
         for attempt in range(1, max_attempts + 1):
             try:
